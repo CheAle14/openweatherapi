@@ -8,7 +8,7 @@ pub struct WeatherResponse {
 #[derive(Debug, Deserialize)]
 pub struct WeatherRecord {
     pub dt: u64,
-    pub rain: RainData,
+    pub rain: Option<RainData>,
 }
 
 #[derive(Debug, Deserialize)]
