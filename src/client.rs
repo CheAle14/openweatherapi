@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use crate::{models::WeatherResponse, utils::QueryBuilder};
+use crate::{error::OpenWeatherError, models::WeatherResponse, utils::QueryBuilder};
 
 pub struct OpenWeatherAPI {
     base_address: Cow<'static, str>,
@@ -27,9 +27,17 @@ impl OpenWeatherAPI {
     }
 
     async fn get(&self, query: &QueryBuilder) -> crate::error::Result<reqwest::Response> {
-        let request = self.client.get(query.as_str()).send().await?;
+        let response = self.client.get(query.as_str()).send().await?;
 
-        Ok(request)
+        if let Err(err) = response.error_for_status_ref() {
+            // if let Ok(body) = response.text().await {
+            //     std::fs::write("response.json", body)?;
+            // }
+
+            return Err(err.into());
+        }
+
+        Ok(response)
     }
 
     async fn get_json<T>(&self, query: &QueryBuilder) -> crate::error::Result<T>
@@ -37,9 +45,17 @@ impl OpenWeatherAPI {
         T: serde::de::DeserializeOwned,
     {
         let response = self.get(&query).await?;
-        let value = response.json().await?;
 
-        Ok(value)
+        let text = response.text().await?;
+
+        match serde_json::from_str(&text) {
+            Ok(t) => Ok(t),
+            Err(err) => {
+                // std::fs::write("response.json", &text).unwrap();
+
+                Err(OpenWeatherError::from(err))
+            }
+        }
     }
 
     pub async fn five_day_forecast(
